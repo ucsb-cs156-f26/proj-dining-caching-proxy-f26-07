@@ -13,7 +13,7 @@ diningcachingproxy,edu.ucsb.cs156.diningcachingproxy.services,HostCount,0,9,0,0,
 diningcachingproxy,edu.ucsb.cs156.diningcachingproxy.services,JobUserProviderImpl,0,26,0,4,0,5,0,5,0,3
 diningcachingproxy,edu.ucsb.cs156.diningcachingproxy.services,StatsService,0,71,0,2,0,17,0,8,0,7
 diningcachingproxy,edu.ucsb.cs156.diningcachingproxy.services,ResolveHostnameJobFactory,0,16,0,0,0,6,0,2,0,2
-diningcachingproxy,edu.ucsb.cs156.diningcachingproxy.services,DiningProxyService,0,125,0,8,0,37,0,6,0,2
+diningcachingproxy,edu.ucsb.cs156.diningcachingproxy.services,DiningProxyService,0,120,0,8,0,38,0,6,0,2
 diningcachingproxy,edu.ucsb.cs156.diningcachingproxy.services,HostTrackingServiceImpl,0,76,0,2,0,15,0,7,0,6
 diningcachingproxy,edu.ucsb.cs156.diningcachingproxy.services,SystemInfoService,0,3,0,0,0,1,0,1,0,1
 diningcachingproxy,edu.ucsb.cs156.diningcachingproxy.services,SystemInfoServiceImpl,0,58,0,4,0,15,0,5,0,3
