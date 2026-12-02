@@ -48,3 +48,19 @@ dokku mongo:connect diningcachingproxy-m-db
 
 That gives you a `mongosh` prompt where `show collections` lists the
 collections in the database.
+
+## Removing duplicate cached responses
+
+`cached_responses` has a unique index on `requestPath`, which the app creates at
+startup. Before that index existed, two concurrent requests for the same
+uncached path could both store an entry, leaving duplicates that make requests
+for that path fail. Creating the index fails while duplicates are present, so
+if a deployment that predates the index has any, remove them first from the
+`mongosh` prompt (this keeps one entry per path):
+
+```
+db.cached_responses.aggregate([
+  { $group: { _id: "$requestPath", ids: { $push: "$_id" }, n: { $sum: 1 } } },
+  { $match: { n: { $gt: 1 } } }
+]).forEach(d => { d.ids.shift(); db.cached_responses.deleteMany({ _id: { $in: d.ids } }); });
+```
