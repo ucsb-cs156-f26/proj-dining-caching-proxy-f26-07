@@ -5,6 +5,7 @@ import edu.ucsb.cs156.diningcachingproxy.collections.CachedResponseRepository;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -46,8 +47,7 @@ public class DiningProxyService {
     if (cached.isPresent()) {
       statsService.recordHit();
       CachedResponse c = cached.get();
-      c.setHitCount(c.getHitCount() + 1);
-      cachedResponseRepository.save(c);
+      cachedResponseRepository.findAndIncrementHitCountByRequestPath(requestPath);
       return ResponseEntity.status(c.getResponseStatus())
           .contentType(MediaType.APPLICATION_JSON)
           .body(c.getResponseBody());
@@ -75,13 +75,19 @@ public class DiningProxyService {
     }
 
     if (upstreamResponse.getStatusCode().is2xxSuccessful()) {
-      cachedResponseRepository.save(
-          CachedResponse.builder()
-              .requestPath(requestPath)
-              .responseStatus(upstreamResponse.getStatusCode().value())
-              .responseBody(upstreamResponse.getBody())
-              .hitCount(1)
-              .build());
+      try {
+        cachedResponseRepository.save(
+            CachedResponse.builder()
+                .requestPath(requestPath)
+                .responseStatus(upstreamResponse.getStatusCode().value())
+                .responseBody(upstreamResponse.getBody())
+                .hitCount(1)
+                .build());
+      } catch (DuplicateKeyException e) {
+        // A concurrent request for the same path missed the cache too and saved its response
+        // first; the unique index on requestPath rejected this second copy. That entry is
+        // equivalent, so serve the upstream response as-is rather than failing the request.
+      }
     }
 
     return upstreamResponse;

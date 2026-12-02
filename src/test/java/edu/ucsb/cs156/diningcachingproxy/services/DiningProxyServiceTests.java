@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
@@ -18,6 +19,7 @@ import edu.ucsb.cs156.diningcachingproxy.collections.CachedResponseRepository;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -64,15 +66,32 @@ public class DiningProxyServiceTests {
     assertEquals("[\"cached\"]", response.getBody());
     verify(statsService, times(1)).recordHit();
     verify(statsService, times(0)).recordMiss();
+    verify(cachedResponseRepository, times(1)).findByRequestPath("/dining/commons/v1/");
     verify(cachedResponseRepository, times(1))
-        .save(
-            eq(
-                CachedResponse.builder()
-                    .requestPath("/dining/commons/v1/")
-                    .responseStatus(200)
-                    .responseBody("[\"cached\"]")
-                    .hitCount(5)
-                    .build()));
+        .findAndIncrementHitCountByRequestPath("/dining/commons/v1/");
+    verifyNoMoreInteractions(cachedResponseRepository);
+    mockServer.verify();
+  }
+
+  @Test
+  public void duplicate_key_on_save_still_returns_upstream_response() {
+    when(cachedResponseRepository.findByRequestPath("/dining/commons/v1/"))
+        .thenReturn(Optional.empty());
+    when(cachedResponseRepository.save(any()))
+        .thenThrow(new DuplicateKeyException("E11000 duplicate key error"));
+
+    mockServer
+        .expect(requestTo(UPSTREAM_HOST + "/dining/commons/v1/"))
+        .andExpect(method(HttpMethod.GET))
+        .andRespond(withSuccess("[\"fresh\"]", MediaType.APPLICATION_JSON));
+
+    ResponseEntity<String> response =
+        diningProxyService.proxyGet("/dining/commons/v1/", "key123", "1.0");
+
+    assertEquals(HttpStatus.OK, response.getStatusCode());
+    assertEquals("[\"fresh\"]", response.getBody());
+    verify(statsService, times(1)).recordMiss();
+    verify(cachedResponseRepository, times(1)).save(any());
     mockServer.verify();
   }
 

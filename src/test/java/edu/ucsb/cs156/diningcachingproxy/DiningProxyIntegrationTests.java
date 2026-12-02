@@ -1,6 +1,7 @@
 package edu.ucsb.cs156.diningcachingproxy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -8,11 +9,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import edu.ucsb.cs156.diningcachingproxy.collections.CachedResponse;
 import edu.ucsb.cs156.diningcachingproxy.collections.CachedResponseRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
@@ -85,5 +88,31 @@ public class DiningProxyIntegrationTests {
     assertEquals(
         "[{\"requestPath\":\"/dining/commons/v1/\",\"responseStatus\":200,\"responseBody\":\"[\\\"DLG\\\"]\",\"hitCount\":2}]",
         endpointsJson);
+  }
+
+  @Test
+  public void the_unique_index_on_request_path_rejects_a_second_entry_for_the_same_path() {
+    cachedResponseRepository.deleteAll();
+
+    cachedResponseRepository.save(
+        CachedResponse.builder()
+            .requestPath("/dining/commons/v1/")
+            .responseStatus(200)
+            .responseBody("[\"first\"]")
+            .hitCount(1)
+            .build());
+
+    assertThrows(
+        DuplicateKeyException.class,
+        () ->
+            cachedResponseRepository.save(
+                CachedResponse.builder()
+                    .requestPath("/dining/commons/v1/")
+                    .responseStatus(200)
+                    .responseBody("[\"second\"]")
+                    .hitCount(1)
+                    .build()));
+
+    assertEquals(1, cachedResponseRepository.count());
   }
 }
